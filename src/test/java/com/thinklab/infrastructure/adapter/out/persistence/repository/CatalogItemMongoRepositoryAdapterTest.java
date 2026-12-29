@@ -16,6 +16,7 @@ import com.thinklab.domain.model.CatalogItem.CatalogItemStatus;
 import com.thinklab.domain.model.CatalogItem.Field;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CatalogItemDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.CatalogItemDocument.CatalogItemPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonDocument;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
@@ -62,7 +63,7 @@ class CatalogItemMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_it_service_request_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("catalog_items", CatalogItemDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new CatalogItemMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_it_service_request_db");
+        adapter = new CatalogItemMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_service_request_db"));
         organisationId = UUID.randomUUID();
         item = CatalogItem.createNew(UUID.randomUUID(), organisationId, "LAPTOP", "New laptop", null, "HARDWARE", List.of(new Field("model", "Which?", true)), 72, null, "op-1");
     }
@@ -79,12 +80,11 @@ class CatalogItemMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the service default when the URI has none")
-    void databaseFallback() {
-        CatalogItemMongoRepositoryAdapter fallback = new CatalogItemMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(CatalogItemDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallback.create(item)).expectNext(item).verifyComplete();
+        StepVerifier.create(adapter.create(item)).expectNext(item).verifyComplete();
     }
 
     @Test
@@ -100,14 +100,6 @@ class CatalogItemMongoRepositoryAdapterTest {
         StepVerifier.create(adapter.create(item)).expectError(DuplicateCatalogItemException.class).verify();
         StepVerifier.create(adapter.create(item)).expectError(MongoWriteException.class).verify();
         StepVerifier.create(adapter.create(item)).expectError(IllegalStateException.class).verify();
-    }
-
-    @Test
-    @DisplayName("isDuplicateKey recognises only a duplicate-key write error")
-    void isDuplicateKey() {
-        assertTrue(CatalogItemMongoRepositoryAdapter.isDuplicateKey(new MongoWriteException(new WriteError(11000, "dup", new BsonDocument()), new ServerAddress())));
-        assertFalse(CatalogItemMongoRepositoryAdapter.isDuplicateKey(new MongoWriteException(new WriteError(121, "other", new BsonDocument()), new ServerAddress())));
-        assertFalse(CatalogItemMongoRepositoryAdapter.isDuplicateKey(new RuntimeException()));
     }
 
     @Test

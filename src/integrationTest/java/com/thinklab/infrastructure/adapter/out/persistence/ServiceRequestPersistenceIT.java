@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The catalog and the requests through their repositories against a real MongoDB: the unique code index (the atomic backstop of "one
  * code per organisation"), the guarded saves (a second writer from the same state loses), tenant scoping, every request filter,
- * comments, and the indexes {@link com.thinklab.infrastructure.adapter.out.persistence.repository.ServiceRequestIndexInitializer}
+ * comments, and the indexes the kit
  * creates at startup.
  */
 @MicronautTest(packages = "com.thinklab", transactional = false)
