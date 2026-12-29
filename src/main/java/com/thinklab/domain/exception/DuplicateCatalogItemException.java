@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: a catalog item code is already taken within the organisation (the use case checks first and a unique
  * {@code (organisationId, code)} index is the atomic backstop for two concurrent creations, ADR-033).
