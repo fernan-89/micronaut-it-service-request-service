@@ -53,7 +53,7 @@ class MappersTest {
     }
 
     @Test
-    @DisplayName("internal comments appear only when asked for, and a cancelled or rejected request reports no SLA")
+    @DisplayName("internal comments appear only when asked for, one of a list brings none, and a cancelled or rejected request reports no SLA")
     void requestMapping() {
         ServiceRequest request = ServiceRequest.createNew(UUID.randomUUID(), org, UUID.randomUUID(), publishedItem(), Map.of("model", "X1"), null, "req");
         request.addComment(new Comment(UUID.randomUUID(), "op", "private", true, null), "op");
@@ -64,6 +64,7 @@ class MappersTest {
 
         assertEquals(2, staff.comments().size());
         assertEquals(1, requester.comments().size());
+        assertNull(ServiceRequestMapper.toListed(request, Instant.now()).comments());
         assertEquals("PENDING", staff.fulfilment().state());
         assertNull(ServiceRequestMapper.toResponse(request, true, Instant.now()).fulfilmentNotes());
         assertNull(ServiceRequestMapper.toResponse(request, true, Instant.now()).fulfilledAt());

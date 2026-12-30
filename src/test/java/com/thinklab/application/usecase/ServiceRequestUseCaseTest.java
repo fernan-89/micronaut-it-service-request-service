@@ -23,6 +23,8 @@ import com.thinklab.domain.repository.CatalogItemRepository;
 import com.thinklab.domain.repository.ServiceRequestRepository;
 import com.thinklab.domain.repository.ServiceRequestRepository.Filter;
 import com.thinklab.kit.domain.HashServicePort;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +32,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -213,16 +214,16 @@ class ServiceRequestUseCaseTest {
     @Test
     @DisplayName("retrieve all: a REQUESTER is narrowed to their own requests, staff are not")
     void retrieveAll() {
-        when(requestRepository.findAll(eq(org), any(Filter.class))).thenReturn(Flux.just(submitted()));
+        when(requestRepository.findAll(eq(org), any(Filter.class), any())).thenReturn(Mono.just(new Page<>(List.of(submitted()), null)));
         RetrieveServiceRequestsUseCase useCase = new RetrieveServiceRequestsUseCase(requestRepository);
         UUID assignee = UUID.randomUUID();
         UUID catalogItem = UUID.randomUUID();
 
-        StepVerifier.create(useCase.execute(org, ServiceRequestStatus.SUBMITTED, assignee, catalogItem, true, owner.toString(), REQUESTER)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(useCase.execute(org, null, null, null, false, "op-1", null)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(useCase.execute(org, ServiceRequestStatus.SUBMITTED, assignee, catalogItem, true, owner.toString(), REQUESTER, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(useCase.execute(org, null, null, null, false, "op-1", null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Filter> filter = ArgumentCaptor.forClass(Filter.class);
-        verify(requestRepository, times(2)).findAll(eq(org), filter.capture());
+        verify(requestRepository, times(2)).findAll(eq(org), filter.capture(), any());
         assertEquals(new Filter(ServiceRequestStatus.SUBMITTED, assignee, catalogItem, owner, true), filter.getAllValues().get(0));
         assertNull(filter.getAllValues().get(1).requesterId());
     }

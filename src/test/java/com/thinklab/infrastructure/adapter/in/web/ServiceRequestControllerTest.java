@@ -31,6 +31,10 @@ import com.thinklab.application.usecase.UpdateCatalogItemUseCase;
 import com.thinklab.domain.model.CatalogItem.CatalogItemStatus;
 import com.thinklab.domain.model.ServiceRequest.ServiceRequestStatus;
 import com.thinklab.domain.port.ApprovalServicePort.DecisionOutcome;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
+import io.micronaut.http.HttpRequest;
+import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -161,10 +165,10 @@ class ServiceRequestControllerTest {
         UUID assignee = UUID.randomUUID();
         UUID item = UUID.randomUUID();
         when(retrieveServiceRequestUseCase.execute(id, tenant, EXECUTOR, "REQUESTER")).thenReturn(Mono.just(sampleRequest()));
-        when(retrieveServiceRequestsUseCase.execute(tenant, ServiceRequestStatus.SUBMITTED, assignee, item, true, EXECUTOR, null)).thenReturn(Flux.just(sampleRequest()));
+        when(retrieveServiceRequestsUseCase.execute(tenant, ServiceRequestStatus.SUBMITTED, assignee, item, true, EXECUTOR, null, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(sampleRequest()), null)));
 
         StepVerifier.create(controller.retrieveById(id, tenantHeader, EXECUTOR, "REQUESTER")).assertNext(response -> assertEquals(HttpStatus.OK, response.getStatus())).verifyComplete();
-        StepVerifier.create(controller.retrieveAll(tenantHeader, EXECUTOR, null, ServiceRequestStatus.SUBMITTED, assignee, item, true)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
+        StepVerifier.create(controller.retrieveAll(HttpRequest.GET("/"), tenantHeader, EXECUTOR, null, ServiceRequestStatus.SUBMITTED, assignee, item, true, null, null).map(HttpResponse::body)).assertNext(list -> assertEquals(1, list.size())).verifyComplete();
     }
 
     @Test

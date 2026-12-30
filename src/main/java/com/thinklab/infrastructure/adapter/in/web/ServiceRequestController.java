@@ -30,7 +30,10 @@ import com.thinklab.application.usecase.RetrieveServiceRequestsUseCase;
 import com.thinklab.application.usecase.UpdateCatalogItemUseCase;
 import com.thinklab.domain.model.CatalogItem.CatalogItemStatus;
 import com.thinklab.domain.model.ServiceRequest.ServiceRequestStatus;
+import com.thinklab.kit.page.PageRequest;
+import com.thinklab.kit.web.PageResponse;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.annotation.Body;
@@ -214,18 +217,24 @@ public class ServiceRequestController {
         return Mono.defer(() -> retrieveServiceRequestUseCase.execute(id, UUID.fromString(tenantId), executor, role)).map(HttpResponse::ok);
     }
 
-    /** Behavior Qualifier: {@code retrieve} (collection). {@code openOnly} leaves out the finished ones. */
+    /**
+     * Behavior Qualifier: {@code retrieve} (collection). {@code openOnly} leaves out the finished ones. Newest first, {@code limit} at a time
+     * (100, at most 500), with the next part in the {@code Link} header (kit ADR-018).
+     */
     @Get("/retrieve")
-    public Mono<List<ServiceRequestResponse>> retrieveAll(
+    public Mono<HttpResponse<List<ServiceRequestResponse>>> retrieveAll(
+            HttpRequest<?> request,
             @Header(TENANT_HEADER) @NotBlank String tenantId, @Header(EXECUTOR_HEADER) @NotBlank String executor,
             @Header(ROLE_HEADER) @Nullable String role,
             @QueryValue @Nullable ServiceRequestStatus status, @QueryValue @Nullable UUID assigneeId, @QueryValue @Nullable UUID catalogItemId,
-            @QueryValue(defaultValue = "false") boolean openOnly
+            @QueryValue(defaultValue = "false") boolean openOnly,
+            @QueryValue @Nullable Integer limit,
+            @QueryValue @Nullable String cursor
     ) {
         log.info("[ACTION: RETRIEVE_SERVICE_REQUESTS] Received request to list ServiceRequests for organisation: {} status: {}", tenantId, status);
 
         return Mono.defer(() -> retrieveServiceRequestsUseCase
-                .execute(UUID.fromString(tenantId), status, assigneeId, catalogItemId, openOnly, executor, role).collectList());
+                .execute(UUID.fromString(tenantId), status, assigneeId, catalogItemId, openOnly, executor, role, PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
     /** Behavior Qualifier: {@code assignment/update}. Names who fulfils the request (staff). */

@@ -33,7 +33,7 @@ class DeclaredIndexesTest {
         ServiceRequestIndexes declared = new ServiceRequestIndexes();
 
         assertEquals(ServiceRequestMongoRepositoryAdapter.COLLECTION_NAME, declared.collection());
-        assertEquals(List.of("organisationId_1_status_1", "organisationId_1_requesterId_1", "organisationId_1_assigneeId_1", "organisationId_1_catalogItemId_1"), names(declared, index -> true));
+        assertEquals(List.of("organisationId_1_status_1", "organisationId_1_requesterId_1", "organisationId_1_assigneeId_1", "organisationId_1_catalogItemId_1", "organisationId_1_createdAt_-1__id_-1"), names(declared, index -> true));
         assertEquals(List.of(), names(declared, index -> index.getOptions().isUnique()));
     }
 }

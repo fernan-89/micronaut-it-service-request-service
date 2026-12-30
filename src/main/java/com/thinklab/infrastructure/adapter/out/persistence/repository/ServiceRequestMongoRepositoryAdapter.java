@@ -14,12 +14,15 @@ import com.thinklab.infrastructure.adapter.out.persistence.entity.ServiceRequest
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ServiceRequestDocument.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ServiceRequestDocument.CommentDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ServiceRequestDocument.ServiceRequestPersistenceMapper;
+import com.thinklab.kit.data.ListOrder;
+import com.thinklab.kit.data.MongoPages;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
 import org.bson.conversions.Bson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -37,6 +40,7 @@ public class ServiceRequestMongoRepositoryAdapter implements ServiceRequestRepos
 
     private static final Logger log = LoggerFactory.getLogger(ServiceRequestMongoRepositoryAdapter.class);
     static final String COLLECTION_NAME = "service_requests";
+    static final ListOrder<ServiceRequestDocument> NEWEST_FIRST = ListOrder.descending("createdAt", ServiceRequestDocument::getCreatedAt, ServiceRequestDocument::getId);
     private static final String FIELD_ID = "_id";
     private static final String FIELD_ORGANISATION = "organisationId";
     private static final String FIELD_STATUS = "status";
@@ -67,7 +71,7 @@ public class ServiceRequestMongoRepositoryAdapter implements ServiceRequestRepos
     }
 
     @Override
-    public Flux<ServiceRequest> findAll(UUID organisationId, Filter filter) {
+    public Mono<Page<ServiceRequest>> findAll(UUID organisationId, Filter filter, PageRequest part) {
         List<Bson> filters = new ArrayList<>();
         filters.add(Filters.eq(FIELD_ORGANISATION, organisationId));
         if (filter.status() != null) {
@@ -87,7 +91,7 @@ public class ServiceRequestMongoRepositoryAdapter implements ServiceRequestRepos
                     ServiceRequestStatus.CANCELLED.name(), ServiceRequestStatus.REJECTED.name()));
         }
 
-        return Flux.from(getCollection().find(Filters.and(filters))).map(ServiceRequestPersistenceMapper::toDomain);
+        return MongoPages.read(getCollection(), Filters.and(filters), NEWEST_FIRST, part, FIELD_AUDIT_TRAIL, "comments").map(page -> page.map(ServiceRequestPersistenceMapper::toDomain));
     }
 
     @Override

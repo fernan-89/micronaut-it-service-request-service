@@ -23,6 +23,7 @@ public class ServiceRequestIndexes implements DeclaredIndexes {
                 new IndexModel(Indexes.ascending("organisationId", "status"), new IndexOptions().name("organisationId_1_status_1")),
                 new IndexModel(Indexes.ascending("organisationId", "requesterId"), new IndexOptions().name("organisationId_1_requesterId_1")),
                 new IndexModel(Indexes.ascending("organisationId", "assigneeId"), new IndexOptions().name("organisationId_1_assigneeId_1")),
-                new IndexModel(Indexes.ascending("organisationId", "catalogItemId"), new IndexOptions().name("organisationId_1_catalogItemId_1")));
+                new IndexModel(Indexes.ascending("organisationId", "catalogItemId"), new IndexOptions().name("organisationId_1_catalogItemId_1")),
+                ServiceRequestMongoRepositoryAdapter.NEWEST_FIRST.index("organisationId"));
     }
 }
