@@ -48,7 +48,7 @@ user id for a REQUESTER); `X-Role` is optional and, with platform security on, c
 |---|---|
 | initiate | `POST /it-service-request/v1/initiate` `{"catalogItemId":"<uuid>","answers":{"model":"X1"},"requesterId":"<uuid, staff only>"}` |
 | retrieve | `GET /it-service-request/v1/{id}/retrieve` |
-| retrieve (collection) | `GET /it-service-request/v1/retrieve?status=&assigneeId=&catalogItemId=&openOnly=` |
+| retrieve (collection) | `GET /it-service-request/v1/retrieve?status=&assigneeId=&catalogItemId=&openOnly=`: comes in parts, newest first, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018); the comments come with the item, not with the list |
 | assignment/update | `PUT /it-service-request/v1/{id}/assignment/update` `{"assigneeId":"<uuid>"}` |
 | approval/capture | `PUT /it-service-request/v1/{id}/approval/capture` `{"outcome":"APPROVE","comment":"..."}` (staff; outcome is APPROVE, REJECT or RETURN, and RETURN needs a comment; the approver is `X-Executor`) |
 | control/start-fulfilment | `PUT /it-service-request/v1/{id}/control/start-fulfilment` (SUBMITTED or APPROVED -> IN_FULFILMENT) |

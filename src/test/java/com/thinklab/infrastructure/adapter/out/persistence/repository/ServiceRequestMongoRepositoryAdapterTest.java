@@ -16,6 +16,9 @@ import com.thinklab.domain.model.ServiceRequest.ServiceRequestStatus;
 import com.thinklab.domain.repository.ServiceRequestRepository.Filter;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ServiceRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ServiceRequestDocument.ServiceRequestPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -36,6 +39,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
@@ -61,7 +65,7 @@ class ServiceRequestMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_it_service_request_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("service_requests", ServiceRequestDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ServiceRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_it_service_request_db");
+        adapter = new ServiceRequestMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_service_request_db"));
         organisationId = UUID.randomUUID();
         CatalogItem item = CatalogItem.createNew(UUID.randomUUID(), organisationId, "LAPTOP", "New laptop", null, null, List.of(new Field("model", "Which?", true)), 72, null, "op-1");
         item.publish("op-1");
@@ -69,7 +73,7 @@ class ServiceRequestMongoRepositoryAdapterTest {
     }
 
     private void finds(ServiceRequest... found) {
-        FindPublisher<ServiceRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ServiceRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         lenient().when(publisher.first()).thenReturn(publisher);
         doAnswer(invocation -> {
@@ -80,12 +84,11 @@ class ServiceRequestMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the service default when the URI has none")
-    void databaseFallback() {
-        ServiceRequestMongoRepositoryAdapter fallback = new ServiceRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(ServiceRequestDocument.class))).thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallback.create(request)).expectNext(request).verifyComplete();
+        StepVerifier.create(adapter.create(request)).expectNext(request).verifyComplete();
     }
 
     @Test
@@ -102,8 +105,8 @@ class ServiceRequestMongoRepositoryAdapterTest {
         finds(request);
         UUID anyId = UUID.randomUUID();
 
-        StepVerifier.create(adapter.findAll(organisationId, new Filter(ServiceRequestStatus.SUBMITTED, anyId, anyId, anyId, true))).expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAll(organisationId, new Filter(null, null, null, null, false))).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(organisationId, new Filter(ServiceRequestStatus.SUBMITTED, anyId, anyId, anyId, true), PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAll(organisationId, new Filter(null, null, null, null, false), PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<Bson> filter = ArgumentCaptor.forClass(Bson.class);
         verify(mongoCollection, times(2)).find(filter.capture());

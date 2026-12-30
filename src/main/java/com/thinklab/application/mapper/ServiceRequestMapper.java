@@ -25,11 +25,20 @@ public final class ServiceRequestMapper {
      * @param now             the moment the SLA is judged at (a target still running is breached once it is past due)
      */
     public static ServiceRequestResponse toResponse(ServiceRequest request, boolean includeInternal, Instant now) {
-        boolean noSla = request.getStatus() == ServiceRequestStatus.CANCELLED || request.getStatus() == ServiceRequestStatus.REJECTED;
         List<CommentResponse> comments = request.getComments().stream()
                 .filter(comment -> includeInternal || !comment.internal())
                 .map(ServiceRequestMapper::toResponse)
                 .collect(Collectors.toList());
+        return toResponse(request, comments, now);
+    }
+
+    /** One of a list: without its comments, which only the request itself brings. */
+    public static ServiceRequestResponse toListed(ServiceRequest request, Instant now) {
+        return toResponse(request, null, now);
+    }
+
+    private static ServiceRequestResponse toResponse(ServiceRequest request, List<CommentResponse> comments, Instant now) {
+        boolean noSla = request.getStatus() == ServiceRequestStatus.CANCELLED || request.getStatus() == ServiceRequestStatus.REJECTED;
         return new ServiceRequestResponse(request.getId(), request.getOrganisationId(), request.getRequesterId(), request.getCatalogItemId(),
                 request.getCatalogItemCode(), request.getCatalogItemName(), request.getAnswers(), request.getStatus().name(), request.getAssigneeId(),
                 request.getApprovalRequestId(), noSla ? null : sla(request.getFulfilmentDueAt(), request.getFulfilledAt(), now),

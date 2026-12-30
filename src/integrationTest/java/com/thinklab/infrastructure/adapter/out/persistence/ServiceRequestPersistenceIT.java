@@ -1,5 +1,9 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import java.util.stream.Stream;
+import java.time.Duration;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import com.thinklab.kit.test.Containers;
 import com.mongodb.reactivestreams.client.MongoClient;
 import com.thinklab.domain.exception.DuplicateCatalogItemException;
@@ -38,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The catalog and the requests through their repositories against a real MongoDB: the unique code index (the atomic backstop of "one
  * code per organisation"), the guarded saves (a second writer from the same state loses), tenant scoping, every request filter,
- * comments, and the indexes {@link com.thinklab.infrastructure.adapter.out.persistence.repository.ServiceRequestIndexInitializer}
+ * comments, and the indexes the kit
  * creates at startup.
  */
 @MicronautTest(packages = "com.thinklab", transactional = false)
@@ -79,7 +83,7 @@ class ServiceRequestPersistenceIT implements TestPropertyProvider {
     }
 
     private List<ServiceRequest> list(UUID organisation, Filter filter) {
-        return requests.findAll(organisation, filter).collectList().block();
+        return requests.findAll(organisation, filter, PageRequest.first()).flatMapIterable(Page::items).collectList().block();
     }
 
     @Test
@@ -248,5 +252,21 @@ class ServiceRequestPersistenceIT implements TestPropertyProvider {
         assertTrue(keys.contains(new Document("organisationId", 1).append("requesterId", 1)));
         assertTrue(keys.contains(new Document("organisationId", 1).append("assigneeId", 1)));
         assertTrue(keys.contains(new Document("organisationId", 1).append("catalogItemId", 1)));
+    }
+
+    @Test
+    @DisplayName("the list comes in parts, newest first: what is created in between repeats nothing and leaves nothing out")
+    void serviceRequestsInParts() {
+        UUID organisation = UUID.randomUUID();
+        List<UUID> stored = Flux.range(0, 5).delayElements(Duration.ofMillis(5)).concatMap(i -> requests.create(newRequest(organisation, UUID.randomUUID(), newItem(organisation, "LAPTOP", null)))).map(ServiceRequest::getId).collectList().block();
+
+        Page<ServiceRequest> first = requests.findAll(organisation, new Filter(null, null, null, null, false), PageRequest.of(2, null)).block();
+        requests.create(newRequest(organisation, UUID.randomUUID(), newItem(organisation, "LAPTOP", null))).block();
+        Page<ServiceRequest> second = requests.findAll(organisation, new Filter(null, null, null, null, false), PageRequest.of(2, first.next())).block();
+        Page<ServiceRequest> last = requests.findAll(organisation, new Filter(null, null, null, null, false), PageRequest.of(2, second.next())).block();
+
+        List<UUID> read = Stream.of(first, second, last).flatMap(part -> part.items().stream()).map(ServiceRequest::getId).toList();
+        assertEquals(stored.reversed(), read);
+        assertNull(last.next());
     }
 }

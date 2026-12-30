@@ -4,7 +4,8 @@ import com.thinklab.domain.model.ServiceRequest;
 import com.thinklab.domain.model.ServiceRequest.Comment;
 import com.thinklab.domain.model.ServiceRequest.RequestAuditEntry;
 import com.thinklab.domain.model.ServiceRequest.ServiceRequestStatus;
-import reactor.core.publisher.Flux;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -23,7 +24,8 @@ public interface ServiceRequestRepository {
 
     Mono<ServiceRequest> findById(UUID id, UUID organisationId);
 
-    Flux<ServiceRequest> findAll(UUID organisationId, Filter filter);
+    /** One part of the list, newest first, without the audit trail and the comments of each. */
+    Mono<Page<ServiceRequest>> findAll(UUID organisationId, Filter filter, PageRequest part);
 
     /** Persists the state the request reached with its audit entry; a lost race is {@link com.thinklab.domain.exception.InvalidServiceRequestStatusException} (409, retry). */
     Mono<Void> save(ServiceRequest request, ServiceRequestStatus expectedStatus, RequestAuditEntry auditEntry);
